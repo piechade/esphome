@@ -238,6 +238,36 @@ TEST_F(SMT100Test, MalformedAnswerMakesTheEntitiesUnknown) {
   EXPECT_TRUE(this->sut_.status_has_warning());
 }
 
+TEST_F(SMT100Test, ReadsTheAnswerAfterAnEchoOfTheRequest) {
+  // Captured from an SMT100 LV setup that echoes; the echo ends with CR only, so it runs into the answer
+  this->read_(std::string(REQUEST) + "17449,2.42,1.46,17.047,3.57\r\n");
+
+  EXPECT_FLOAT_EQ(this->counts_.state, 17449.0f);
+  EXPECT_FLOAT_EQ(this->permittivity_.state, 2.42f);
+  EXPECT_FLOAT_EQ(this->moisture_.state, 1.46f);
+  EXPECT_FLOAT_EQ(this->temperature_.state, 17.047f);
+  EXPECT_FLOAT_EQ(this->voltage_.state, 3.57f);
+  EXPECT_FALSE(this->sut_.status_has_warning());
+}
+
+TEST_F(SMT100Test, ReadsTheLongestAnswerAfterAnEcho) {
+  // Echo and answer together are longer than the line buffer
+  this->read_(std::string(REQUEST) + "65535,100.00,100.00,-20.000,15.00\r\n");
+
+  EXPECT_FLOAT_EQ(this->counts_.state, 65535.0f);
+  EXPECT_FLOAT_EQ(this->voltage_.state, 15.0f);
+  EXPECT_FALSE(this->sut_.status_has_warning());
+}
+
+TEST_F(SMT100Test, EchoWithoutAnAnswerTimesOut) {
+  this->read_(REQUEST);
+  EXPECT_EQ(this->readings_, 0);
+  this->loop_after_(TIMEOUT_MS);
+
+  EXPECT_TRUE(this->all_unknown_());
+  EXPECT_TRUE(this->sut_.status_has_warning());
+}
+
 TEST_F(SMT100Test, OverlongLineIsNotAnAnswer) {
   this->request_();
   this->uart_.receive(std::string(200, '7') + "\r\n");

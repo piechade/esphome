@@ -69,6 +69,11 @@ void SMT100Component::loop() {
     // A line that is low while the sensor powers up reads as NUL bytes
     if (c == 0)
       return true;
+    // The request can come back as an echo; only a request holds a '!', so the answer starts after it
+    if (c == '!') {
+      this->line_reader_.reset();
+      return true;
+    }
     line = this->line_reader_.feed(c);
     this->line_reader_.log_if_overflowed(TAG);
     if (line != nullptr && line[0] == '\0')
